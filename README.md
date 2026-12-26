@@ -10,7 +10,7 @@ Based on the publicly available NASA C-MAPSS dataset for turbofan engines, this 
 
 ## 2. Key Results
 
-After 100 epochs of training, our LSTM model achieved strong predictive performance on the unseen test set.
+The original 100-epoch run on FD001 produced the result below. The current training code includes the final 50-cycle window of each engine, adding 100 zero-RUL targets on FD001. Retraining can change this score.
 
 * **Root Mean Squared Error (RMSE) on Test Set**: **16.56**
 * **Prediction Results vs. Ground Truth**: 
@@ -21,31 +21,30 @@ The plot above shows a clear positive correlation between the predicted RUL (red
 
 ## 3. Tech Stack
 
-* **Language**: Python 3.9
+* **Language**: Python 3.12
 * **Core Libraries**: PyTorch, Pandas, NumPy, Scikit-learn, Matplotlib
 
 ## 4. How to Run
 
 1.  **Clone the Repository**
     ```bash
-    git clone [https://github.com/Shuai-fa/Deep-Prognostics-for-Engines.git](https://github.com/Shuai-fa/Deep-Prognostics-for-Engines.git)
+    git clone https://github.com/wanchangz/Deep-Prognostics-for-Engines.git
     cd Deep-Prognostics-for-Engines
     ```
 
 2.  **Create and Activate Conda Environment**
     ```bash
     # Create the environment
-    conda create --name prognostics_env python=3.9
+    conda create --name prognostics_env python=3.12
     # Activate the environment
     conda activate prognostics_env
     ```
 
 3.  **Install Dependencies**
     ```bash
-    # Install a compatible version of NumPy
-    pip install "numpy<2.0"
-    # Install other core libraries
-    pip install pandas matplotlib scikit-learn torch torchvision torchaudio
+    python -m pip install -r requirements.txt
+    # Run the window and label checks without downloading the dataset
+    python -m unittest discover -s tests -v
     ```
 
 4.  **Download Data**
@@ -56,7 +55,8 @@ The plot above shows a clear positive correlation between the predicted RUL (red
 
 5.  **Run the Project**
     ```bash
-    # Run the model training script (this will generate lstm_model.pth)
+    # Train for 100 epochs. Use --epochs 1 for a quick run.
+    # Training overwrites lstm_model.pth. Back up any existing weights first.
     python train_model.py
 
     # Run the evaluation script (this will use the trained model and generate the results plot)

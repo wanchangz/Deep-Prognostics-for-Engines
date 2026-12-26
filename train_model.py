@@ -1,13 +1,14 @@
 # ==============================================================================
 # 1. Import Libraries
 # ==============================================================================
-import pandas as pd
-import numpy as np
+import argparse
 import torch
 import torch.nn as nn
 from torch.utils.data import TensorDataset, DataLoader
 from sklearn.preprocessing import MinMaxScaler
 import time
+
+from fd001 import FEATURES, read_cycles, training_windows
 
 print("Libraries imported successfully.")
 
@@ -15,17 +16,20 @@ print("Libraries imported successfully.")
 # 2. Define Hyperparameters and Global Settings
 # ==============================================================================
 # Data processing parameters
-sequence_length = 50 
 batch_size = 256     
 
 # Model architecture parameters
-input_size = 24      # Number of features (3 settings + 21 sensors)
+input_size = len(FEATURES)
 hidden_dim = 128     
 n_layers = 2         
 output_size = 1      
 
 # Training parameters
-num_epochs = 100     # Increased for better performance
+parser = argparse.ArgumentParser(description="Train the FD001 LSTM.")
+parser.add_argument('--epochs', type=int, default=100)
+num_epochs = parser.parse_args().epochs
+if num_epochs < 1:
+    parser.error('--epochs must be positive')
 learning_rate = 0.001 
 
 # ==============================================================================
@@ -56,44 +60,10 @@ print("LSTM model definition complete.")
 print("Loading and preprocessing data...")
 start_time = time.time()
 
-# --- Load data using a robust method ---
-data_path = './'
-train_file = data_path + 'train_FD001.txt'
-column_names = ['engine_id', 'cycle', 'setting1', 'setting2', 'setting3'] + [f'sensor{i}' for i in range(1, 22)]
-
-# Use regex '\s+' as a separator to handle one or more spaces
-train_df = pd.read_csv(train_file, sep='\s+', header=None)
-train_df.dropna(axis=1, inplace=True) # Drop trailing empty columns
-train_df.columns = column_names # Assign column names after cleaning
-
-# Calculate RUL
-max_cycles = train_df.groupby('engine_id')['cycle'].max().reset_index()
-max_cycles.columns = ['engine_id', 'max_cycle']
-train_df = pd.merge(train_df, max_cycles, on='engine_id', how='left')
-train_df['RUL'] = train_df['max_cycle'] - train_df['cycle']
-train_df.drop(columns=['max_cycle'], inplace=True)
-
-# Clip RUL at 125 for better model training
-train_df['RUL'] = train_df['RUL'].clip(upper=125)
-
-# Normalize features
-feature_columns = ['setting1', 'setting2', 'setting3'] + [f'sensor{i}' for i in range(1, 22)]
+train_df = read_cycles('train_FD001.txt')
 scaler = MinMaxScaler()
-train_df[feature_columns] = scaler.fit_transform(train_df[feature_columns])
-
-# --- Create sequences using a sliding window ---
-sequences = []
-targets = []
-for engine_id in train_df['engine_id'].unique():
-    engine_data = train_df[train_df['engine_id'] == engine_id]
-    engine_features = engine_data[feature_columns].values
-    engine_rul = engine_data['RUL'].values
-    for i in range(len(engine_data) - sequence_length):
-        sequences.append(engine_features[i:i + sequence_length])
-        targets.append(engine_rul[i + sequence_length - 1])
-
-X_train = np.array(sequences)
-y_train = np.array(targets)
+train_df[FEATURES] = scaler.fit_transform(train_df[FEATURES])
+X_train, y_train = training_windows(train_df)
 
 # Convert to PyTorch Tensors
 X_train_tensor = torch.from_numpy(X_train).float()
@@ -127,7 +97,7 @@ print("\nStarting model training...")
 start_time = time.time()
 
 for epoch in range(num_epochs):
-    for i, (inputs, labels) in enumerate(train_loader):
+    for inputs, labels in train_loader:
         inputs = inputs.to(device)
         labels = labels.to(device)
         
@@ -138,7 +108,7 @@ for epoch in range(num_epochs):
         loss.backward()
         optimizer.step()
         
-    if (epoch+1) % 10 == 0: # Print loss every 10 epochs
+    if (epoch+1) % 10 == 0 or epoch+1 == num_epochs:
         print(f'Epoch [{epoch+1}/{num_epochs}], Loss: {loss.item():.4f}')
 
 print(f"Model training complete. Total time: {time.time() - start_time:.2f}s")

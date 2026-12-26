@@ -21,6 +21,8 @@ env/
 # We shouldn't commit data to the repo. 
 # The README will instruct users to download it themselves.
 *.txt
+!requirements.txt
+.venv/
 
 # 2. Trained Model
 # This is an output of the training script, not source code.
